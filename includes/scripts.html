@@ -1,0 +1,98 @@
+<script>
+// ============================
+// Sanitização e Validação de e-mail (compartilhada)
+// ============================
+function sanitizeEmail(email) {
+  let s = String(email || '');
+  try { s = s.normalize('NFKC'); } catch (_) { /* ignore */ }
+  // Substitui caracteres confusos por ASCII equivalentes
+  const map = {
+    '\uFF20': '@', // fullwidth @
+    '\uFF0E': '.', // fullwidth .
+    '\u3002': '.', // ideographic full stop
+    '\uFF61': '.', // halfwidth ideographic full stop
+    '\u00B7': '.', // middle dot
+    '\u2219': '.', // bullet operator
+  };
+  s = s.replace(/[\uFF20\uFF0E\u3002\uFF61\u00B7\u2219]/g, (ch) => map[ch] || '.');
+  // Remove caracteres invisíveis/controle (zero-width, NBSP, bidi marks)
+  s = s.replace(/[\u2000-\u200F\u2028\u2029\u202A-\u202E\u2060-\u206F\uFEFF\u00A0]/g, '');
+  return s.trim();
+}
+
+// Retorna { valid: boolean, message?: string, sugestao?: string }
+function validarEmailInteligente(email) {
+  const e = sanitizeEmail(email);
+  if (!e) return { valid: false, message: 'Informe um e-mail.' };
+
+  // Regex pragmática (sem espaços, contém @, domínio com ponto e TLD >= 2)
+  const basic = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  if (!basic.test(e)) {
+    return { valid: false, message: 'E-mail não possui um formato válido.' };
+  }
+
+  const parts = e.split('@');
+  if (parts.length !== 2) return { valid: false, message: 'E-mail inválido.' };
+  const local = parts[0];
+  const dominio = parts[1].toLowerCase();
+
+  if (!local || !dominio) return { valid: false, message: 'E-mail inválido.' };
+  if (local.startsWith('.') || local.endsWith('.')) return { valid: false, message: 'Parte local inválida.' };
+  if (dominio.startsWith('.') || dominio.endsWith('.')) return { valid: false, message: 'Domínio inválido.' };
+  if (e.includes('..')) return { valid: false, message: 'E-mail não pode conter “..”.' };
+
+  const typos = {
+    // Gmail (SEM .br)
+    'gmial.com': 'gmail.com',
+    'gmai.com': 'gmail.com',
+    'gmil.com': 'gmail.com',
+    'gmail.com.br': 'gmail.com',
+    'gmial.com.br': 'gmail.com',
+    'gmai.com.br': 'gmail.com',
+    // Hotmail
+    'hotmial.com': 'hotmail.com',
+    'hotmai.com': 'hotmail.com',
+    'hotmal.com': 'hotmail.com',
+    'hotmial.com.br': 'hotmail.com.br',
+    'hotmai.com.br': 'hotmail.com.br',
+    // Outlook
+    'outlok.com': 'outlook.com',
+    'outloo.com': 'outlook.com',
+    'outlok.com.br': 'outlook.com.br',
+    'outloo.com.br': 'outlook.com.br',
+    // Live (SEM .br)
+    'liv.com': 'live.com',
+    'liv.com.br': 'live.com',
+    // Yahoo
+    'yaho.com': 'yahoo.com',
+    'yahhoo.com': 'yahoo.com',
+    'yaho.com.br': 'yahoo.com.br',
+    // Provedores BR
+    'uol.com': 'uol.com.br',
+    'bol.com': 'bol.com.br',
+    'terra.com': 'terra.com.br',
+    'ig.com': 'ig.com.br',
+    'globo.com.br': 'globo.com',
+    'r7.com.br': 'r7.com'
+  };
+
+  if (Object.prototype.hasOwnProperty.call(typos, dominio)) {
+    const emailCorrigido = local + '@' + typos[dominio];
+    return { valid: false, sugestao: emailCorrigido, message: `Você quis dizer <strong>${emailCorrigido}</strong>?` };
+  }
+
+  // Domínios comuns aceitos explicitamente (ajuda contra falsos negativos)
+  const known = new Set([
+    'gmail.com','hotmail.com','outlook.com','yahoo.com','live.com','icloud.com',
+    'hotmail.com.br','outlook.com.br','yahoo.com.br','uol.com.br','bol.com.br','terra.com.br','ig.com.br','r7.com','globo.com','globo.com.br'
+  ]);
+  if (known.has(dominio)) return { valid: true };
+
+  return { valid: true };
+}
+
+// Backward compatibility: login.html usa validarEmail
+function validarEmail(email) {
+  return validarEmailInteligente(email);
+}
+</script>

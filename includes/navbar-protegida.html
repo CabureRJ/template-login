@@ -1,0 +1,74 @@
+<!-- Navbar protegida unificada (Dashboard/Admin) -->
+<nav class="navbar navbar-expand-lg navbar-custom navbar-dark">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="#" id="navBrand">
+      <img id="brandLogo" src="" alt="Logo">
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Alternar navegação">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse w-100" id="navbarNav">
+      <!-- Itens centralizados (desktop) -->
+      <ul class="navbar-nav center-nav">
+        <li class="nav-item">
+          <a class="nav-link js-nav-link" href="#" data-page="dashboard"><i class="bi bi-house-fill me-1"></i>Dashboard</a>
+        </li>
+        <li class="nav-item d-none" id="navAcessosItem">
+          <a class="nav-link js-nav-link" href="#" data-page="admin"><i class="bi bi-shield-lock me-1"></i>Acessos</a>
+        </li>
+      </ul>
+      <!-- Usuário à direita -->
+      <ul class="navbar-nav ms-auto align-items-center">
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" id="userMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <div class="user-avatar" id="userAvatar">U</div>
+            <span id="userEmail">usuario@email.com</span>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
+            <li><h6 class="dropdown-header" id="userEmailHeader">Usuário</h6></li>
+            <li><button class="dropdown-item" id="btnTrocarSenha"><i class="bi bi-key me-2"></i>Trocar senha</button></li>
+            <li><button class="dropdown-item text-danger" id="btnLogout"><i class="bi bi-box-arrow-right me-2"></i>Sair</button></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<script>
+  (function() {
+    try {
+      var base = window.APP_SCRIPT_URL || (window.location.href.split('?')[0]);
+      var logoUrl = window.BRAND_LOGO_URL || '';
+      var logoAlt = window.BRAND_LOGO_ALT || 'Logo';
+
+      // Configura logo
+      var img = document.getElementById('brandLogo');
+      if (img) {
+        if (logoUrl) img.src = logoUrl;
+        img.alt = logoAlt;
+      }
+
+      // Click no brand leva ao dashboard (top)
+      var brand = document.getElementById('navBrand');
+      if (brand) {
+        brand.addEventListener('click', function(e) {
+          e.preventDefault();
+          window.open(base + '?page=dashboard', '_top');
+        });
+      }
+
+      // Links da navbar
+      var links = document.querySelectorAll('.js-nav-link');
+      links.forEach(function(a) {
+        var page = a.getAttribute('data-page');
+        if (!page) return;
+        a.setAttribute('href', base + '?page=' + page);
+        a.addEventListener('click', function(e) {
+          e.preventDefault();
+          window.open(base + '?page=' + page, '_top');
+        });
+      });
+    } catch (_) { /* silencioso */ }
+  })();
+  </script>

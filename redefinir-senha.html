@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redefinir Senha - <?= NOME_SISTEMA ?></title>
+    
+    <!-- Vendors CSS -->
+    <?!= include('includes/vendor-head'); ?>
+    
+    <!-- CSS Compartilhado do Sistema -->
+    <?!= include('includes/styles'); ?>
+    <!-- Branding Compartilhado (logo) -->
+    
+</head>
+<body class="auth-page">
+    <div class="auth-container large">
+        <div class="auth-header">
+            <!-- =============================================
+                 PERSONALIZE AQUI: Substitua logo e texto
+                 ============================================= -->
+            <div class="logo-container">
+             <img src="<?= LOGO_URL ?>" 
+                 alt="<?= LOGO_ALT ?>">
+            </div>
+            <h4>Redefinir Senha</h4>
+            <small>Criar nova senha de acesso</small>
+        </div>
+        <div class="auth-body">
+            <!-- Info sobre requisitos -->
+            <div class="alert alert-info" role="alert">
+                <i class="bi bi-info-circle-fill me-2"></i>
+                <strong>Requisitos da senha:</strong>
+                <ul class="mb-0 mt-2">
+                    <li>Mínimo de 6 caracteres</li>
+                    <li>Use letras, números e símbolos</li>
+                </ul>
+            </div>
+            
+            <form id="redefinirSenhaForm">
+                <div class="password-field mb-3">
+                    <label for="novaSenha" class="form-label">
+                        <i class="bi bi-lock-fill me-2"></i>Nova Senha
+                    </label>
+                    <input type="password" class="form-control" id="novaSenha" 
+                           required autocomplete="new-password" minlength="6">
+                    <i class="bi bi-eye password-toggle" id="toggleNovaSenha"></i>
+                </div>
+                
+                <div class="password-field mb-4">
+                    <label for="confirmarSenha" class="form-label">
+                        <i class="bi bi-lock-fill me-2"></i>Confirmar Nova Senha
+                    </label>
+                    <input type="password" class="form-control" id="confirmarSenha" 
+                           required autocomplete="new-password" minlength="6">
+                    <i class="bi bi-eye password-toggle" id="toggleConfirmarSenha"></i>
+                </div>
+                
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-check-circle-fill me-2"></i>Redefinir Senha
+                </button>
+            </form>
+            
+            <div class="text-center mt-3">
+                <a href="<?= scriptUrl ?>?page=login" class="text-muted text-decoration-none">
+                    <i class="bi bi-arrow-left me-1"></i>Voltar ao login
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vendors JS -->
+    <?!= include('includes/vendor-body'); ?>
+    <!-- Scripts Compartilhados (validações, helpers) -->
+    <?!= include('includes/scripts'); ?>
+    
+    <script>
+        // ============================================
+        //  CRÍTICO: Token injetado server-side
+        //  (Solução para CORS em iframes do Apps Script)
+        // ============================================
+        const token = '<?= tokenFromUrl ?>';
+        
+        console.log('Token recebido:', token ? 'OK' : 'AUSENTE');
+        
+        if (!token || token.trim() === '') {
+            Swal.fire({
+                title: 'Link Inválido',
+                text: 'Este link de redefinição é inválido ou expirou.',
+                icon: 'error',
+                confirmButtonColor: getComputedStyle(document.documentElement)
+                    .getPropertyValue('--primary-color')
+            }).then(() => {
+                window.open('<?= scriptUrl ?>?page=login', '_top');
+            });
+        }
+        
+        // ============================================
+        //  Toggle visibilidade de senha
+        // ============================================
+        function setupPasswordToggle(toggleId, inputId) {
+            const toggle = document.getElementById(toggleId);
+            const input = document.getElementById(inputId);
+            
+            toggle.addEventListener('click', function() {
+                const type = input.type === 'password' ? 'text' : 'password';
+                input.type = type;
+                this.classList.toggle('bi-eye');
+                this.classList.toggle('bi-eye-slash');
+            });
+        }
+        
+        setupPasswordToggle('toggleNovaSenha', 'novaSenha');
+        setupPasswordToggle('toggleConfirmarSenha', 'confirmarSenha');
+        
+        // ============================================
+        //  Submit do formulário
+        // ============================================
+        document.getElementById('redefinirSenhaForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const novaSenha = document.getElementById('novaSenha').value;
+            const confirmarSenha = document.getElementById('confirmarSenha').value;
+            
+            // Validação client-side
+            if (novaSenha.length < 6) {
+                Swal.fire({
+                    title: 'Senha Fraca',
+                    text: 'A senha deve ter no mínimo 6 caracteres.',
+                    icon: 'warning',
+                    confirmButtonColor: getComputedStyle(document.documentElement)
+                        .getPropertyValue('--primary-color')
+                });
+                return;
+            }
+            
+            if (novaSenha !== confirmarSenha) {
+                Swal.fire({
+                    title: 'Senhas Diferentes',
+                    text: 'As senhas não coincidem. Verifique e tente novamente.',
+                    icon: 'error',
+                    confirmButtonColor: getComputedStyle(document.documentElement)
+                        .getPropertyValue('--primary-color')
+                });
+                return;
+            }
+            
+            Swal.fire({
+                title: 'Redefinindo...',
+                text: 'Por favor, aguarde.',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+            
+            // ============================================
+            //  Chama backend com token server-side
+            // ============================================
+            google.script.run
+                .withSuccessHandler(function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Sucesso!',
+                            text: 'Senha redefinida com sucesso. Faça login com sua nova senha.',
+                            icon: 'success',
+                            confirmButtonColor: getComputedStyle(document.documentElement)
+                                .getPropertyValue('--primary-color'),
+                            confirmButtonText: 'Ir para Login'
+                        }).then(() => {
+                            window.open('<?= scriptUrl ?>?page=login', '_top');
+                        });
+                    } else {
+                        Swal.fire({
+                            title: 'Erro',
+                            text: response.message || 'Link inválido ou expirado.',
+                            icon: 'error',
+                            confirmButtonColor: getComputedStyle(document.documentElement)
+                                .getPropertyValue('--primary-color')
+                        });
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    Swal.fire({
+                        title: 'Erro',
+                        text: 'Erro ao redefinir senha: ' + error.message,
+                        icon: 'error',
+                        confirmButtonColor: getComputedStyle(document.documentElement)
+                            .getPropertyValue('--primary-color')
+                    });
+                })
+                .redefinirSenha(token, novaSenha);
+        });
+    </script>
+</body>
+</html>

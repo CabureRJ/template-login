@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - <?= NOME_SISTEMA ?></title>
+    
+    <!-- Vendors CSS -->
+    <?!= include('includes/vendor-head'); ?>
+    
+    <!-- CSS Compartilhado do Sistema -->
+    <?!= include('includes/styles'); ?>
+    <!-- Branding Compartilhado (logo) -->
+    
+</head>
+<body class="dashboard-page">
+    <script>
+        // Tornar variáveis disponíveis para includes (navbar)
+        window.APP_SCRIPT_URL = '<?= scriptUrl ?>';
+        window.BRAND_LOGO_URL = '<?= LOGO_URL ?>';
+        window.BRAND_LOGO_ALT = '<?= LOGO_ALT ?>';
+    </script>
+    <?!= include('includes/navbar-protegida'); ?>
+
+    <!-- ============================================
+         Conteúdo Principal
+         ============================================ -->
+    <div class="main-content">
+        <div class="container">
+            <!-- Welcome Card -->
+            <div class="card welcome-card mb-4">
+                <h2><i class="bi bi-shield-check me-2"></i>Bem-vindo!</h2>
+                <p class="mb-0">Você está autenticado no sistema.</p>
+            </div>
+            
+            <!-- Cards de Estatísticas -->
+            <div class="row g-4 mb-4">
+                <!-- Card 1 -->
+                <div class="col-md-4">
+                    <div class="card stat-card">
+                        <div class="stat-icon" style="color: var(--primary-color);">
+                            <i class="bi bi-people-fill"></i>
+                        </div>
+                        <div class="stat-value" id="statUsuarios">0</div>
+                        <div class="stat-label">Usuários Ativos</div>
+                    </div>
+                </div>
+                
+                <!-- Card 2 -->
+                <div class="col-md-4">
+                    <div class="card stat-card">
+                        <div class="stat-icon" style="color: var(--success-color);">
+                            <i class="bi bi-check-circle-fill"></i>
+                        </div>
+                        <div class="stat-value" id="statCompletos">0</div>
+                        <div class="stat-label">Registros Completos</div>
+                    </div>
+                </div>
+                
+                <!-- Card 3 -->
+                <div class="col-md-4">
+                    <div class="card stat-card">
+                        <div class="stat-icon" style="color: var(--warning-color);">
+                            <i class="bi bi-clock-fill"></i>
+                        </div>
+                        <div class="stat-value" id="statPendentes">0</div>
+                        <div class="stat-label">Pendentes</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Tabela de Dados (Exemplo) -->
+            <div class="card">
+                <div class="card-header" style="background: var(--primary-color); color: white;">
+                    <h5 class="mb-0">
+                        <i class="bi bi-table me-2"></i>Seus Dados
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Item</th>
+                                    <th>Status</th>
+                                    <th>Data</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableData">
+                                <!-- Dados serão inseridos via JS -->
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">
+                                        <i class="bi bi-inbox me-2"></i>
+                                        Nenhum dado disponível
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vendors JS -->
+    <?!= include('includes/vendor-body'); ?>
+    <!-- Scripts Compartilhados (validações, helpers) -->
+    <?!= include('includes/scripts'); ?>
+    
+    <!-- Modal Trocar Senha (usuário logado) -->
+    <div class="modal fade" id="modalTrocarSenha" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header modal-header-custom">
+                    <h5 class="modal-title">Trocar Senha</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Nova senha</label>
+                        <input type="password" class="form-control" id="novaSenhaSelf" minlength="6" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Confirmar nova senha</label>
+                        <input type="password" class="form-control" id="confirmSenhaSelf" minlength="6" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="btnSalvarSenhaSelf">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        //  Corrige URL se necessário
+        // ============================================
+        const currentUrl = window.location.href;
+        const correctUrl = currentUrl.split('?')[0] + '?page=dashboard';
+        
+        // Se a URL não estiver correta, atualiza usando History API
+        if (!currentUrl.includes('page=dashboard')) {
+            try {
+                window.history.replaceState({}, '', correctUrl);
+            } catch (e) {
+                console.log('Não foi possível atualizar URL:', e);
+            }
+        }
+        
+        // ============================================
+        //  Validação de autenticação
+        // ============================================
+        const authToken = sessionStorage.getItem('authToken');
+        const userEmail = sessionStorage.getItem('userEmail');
+        const loginSuccess = sessionStorage.getItem('loginSuccess');
+        
+        if (!authToken || !userEmail) {
+            Swal.fire({
+                title: 'Não Autenticado',
+                text: 'Você precisa fazer login para acessar esta página.',
+                icon: 'warning',
+                confirmButtonColor: getComputedStyle(document.documentElement)
+                    .getPropertyValue('--primary-color')
+            }).then(() => {
+                // Força navegação no topo e atualização da barra de endereço
+                window.open('<?= scriptUrl ?>?page=login', '_top');
+            });
+        }
+        
+        // Mostra mensagem de sucesso se acabou de fazer login
+        if (loginSuccess === 'true') {
+            sessionStorage.removeItem('loginSuccess');
+            Swal.fire({
+                title: 'Sucesso!',
+                text: 'Login realizado com sucesso.',
+                icon: 'success',
+                confirmButtonColor: getComputedStyle(document.documentElement)
+                    .getPropertyValue('--primary-color'),
+                timer: 2000,
+                showConfirmButton: false
+            });
+        }
+        
+        // ============================================
+        //  Valida sessão no servidor
+        // ============================================
+        google.script.run
+            .withSuccessHandler(function(response) {
+                if (!response.valid) {
+                    Swal.fire({
+                        title: response.expired ? 'Sessão Expirada' : 'Sessão Inválida',
+                        text: response.message || 'Faça login novamente.',
+                        icon: 'warning',
+                        confirmButtonColor: getComputedStyle(document.documentElement)
+                            .getPropertyValue('--primary-color')
+                    }).then(() => {
+                        sessionStorage.clear();
+                        window.open('<?= scriptUrl ?>?page=login', '_top');
+                    });
+                } else {
+                    console.log('Sessão válida até:', new Date(response.expira));
+                }
+            })
+            .withFailureHandler(function(error) {
+                console.error('Erro ao validar sessão:', error);
+            })
+            .validarSessao(authToken);
+
+        // ============================================
+        //  Checagem de Admin (client-side) para exibir link "Acessos"
+        
+        // ============================================
+        //  Trocar senha (usuário logado)
+        // ============================================
+        const modalTrocarSenha = new bootstrap.Modal(document.getElementById('modalTrocarSenha'));
+        document.getElementById('btnTrocarSenha').addEventListener('click', function() {
+            document.getElementById('novaSenhaSelf').value = '';
+            document.getElementById('confirmSenhaSelf').value = '';
+            modalTrocarSenha.show();
+        });
+        document.getElementById('btnSalvarSenhaSelf').addEventListener('click', function() {
+            const s1 = document.getElementById('novaSenhaSelf').value;
+            const s2 = document.getElementById('confirmSenhaSelf').value;
+            if (!s1 || s1.length < 6) {
+                Swal.fire('Atenção', 'A senha deve ter no mínimo 6 caracteres.', 'warning');
+                return;
+            }
+            if (s1 !== s2) {
+                Swal.fire('Atenção', 'As senhas não conferem.', 'warning');
+                return;
+            }
+            google.script.run
+                .withSuccessHandler(function(res) {
+                    if (res && res.success) {
+                        modalTrocarSenha.hide();
+                        Swal.fire('Sucesso', 'Senha alterada com sucesso.', 'success');
+                    } else {
+                        Swal.fire('Erro', (res && res.message) || 'Falha ao alterar senha', 'error');
+                    }
+                })
+                .alterarSenhaAutenticado(authToken, s1);
+        });
+        //  Fallback server-side: a página admin valida novamente
+        // ============================================
+        google.script.run
+            .withSuccessHandler(function(res) {
+                if (res && res.authorized) {
+                    const li = document.getElementById('navAcessosItem');
+                    if (li) li.classList.remove('d-none');
+                }
+            })
+            .withFailureHandler(function() { /* silencioso */ })
+            .verificarAdmin(authToken);
+        
+        // ============================================
+        //  Exibe informações do usuário
+        // ============================================
+    document.getElementById('userEmail').textContent = userEmail;
+    const headerEl = document.getElementById('userEmailHeader');
+    if (headerEl) headerEl.textContent = userEmail;
+        
+        // Avatar com inicial do email
+        const inicial = userEmail.charAt(0).toUpperCase();
+        document.getElementById('userAvatar').textContent = inicial;
+        
+        // ============================================
+        //  Botão de Logout
+        // ============================================
+        document.getElementById('btnLogout').addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            Swal.fire({
+                title: 'Confirmar Logout?',
+                text: 'Você será desconectado do sistema.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Sim, sair',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: getComputedStyle(document.documentElement)
+                    .getPropertyValue('--danger-color'),
+                cancelButtonColor: '#6c757d'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    google.script.run
+                        .withSuccessHandler(function() {
+                            sessionStorage.clear();
+                            window.open('<?= scriptUrl ?>?page=login', '_top');
+                        })
+                        .withFailureHandler(function() {
+                            sessionStorage.clear();
+                            window.open('<?= scriptUrl ?>?page=login', '_top');
+                        })
+                        .invalidarSessao(authToken);
+                }
+            });
+        });
+        
+        // ============================================
+        //  Carregar dados do dashboard (exemplo)
+        // ============================================
+        function carregarEstatisticas() {
+            // PERSONALIZE: Chame suas funções backend aqui
+            document.getElementById('statUsuarios').textContent = '15';
+            document.getElementById('statCompletos').textContent = '12';
+            document.getElementById('statPendentes').textContent = '3';
+        }
+        
+        // Carrega ao iniciar
+        carregarEstatisticas();
+    </script>
+</body>
+</html>

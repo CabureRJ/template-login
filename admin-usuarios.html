@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - <?= NOME_SISTEMA ?></title>
+  
+  <!-- Vendors CSS -->
+  <?!= include('includes/vendor-head'); ?>
+
+  <!-- CSS Compartilhado -->
+  <?!= include('includes/styles'); ?>
+  <!-- Branding Compartilhado (logo) -->
+  
+</head>
+<body class="dashboard-page">
+  <script>
+    // Tornar variáveis disponíveis para includes (navbar)
+    window.APP_SCRIPT_URL = '<?= scriptUrl ?>';
+    window.BRAND_LOGO_URL = '<?= LOGO_URL ?>';
+    window.BRAND_LOGO_ALT = '<?= LOGO_ALT ?>';
+  </script>
+  <!-- Navbar compartilhada -->
+  <?!= include('includes/navbar-protegida'); ?>
+
+  <div class="container my-4">
+    <div class="card welcome-card mb-4">
+      <h2><i class="bi bi-people-gear me-2"></i>Administração de Usuários</h2>
+      <p class="mb-0">Gerencie os usuários da aba Logins.</p>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3 admin-toolbar">
+      <div class="input-group" style="max-width: 360px;">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input type="text" id="filtro" class="form-control" placeholder="Filtrar por e-mail...">
+      </div>
+      <button class="btn btn-primary" id="btnNovo"><i class="bi bi-person-plus me-2"></i>Novo Usuário</button>
+    </div>
+
+    <div class="card">
+      <div class="card-header" style="background: var(--primary-color); color: white;">
+        <h5 class="mb-0"><i class="bi bi-table me-2"></i>Usuários</h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle table-mobile" id="tabelaUsuarios">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th class="text-center">Nível</th>
+                <th class="text-center">Ativo</th>
+                <th>Último Acesso</th>
+                <th class="text-end">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="5" class="text-center text-muted"><i class="bi bi-inbox me-2"></i>Nenhum usuário</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Botão flutuante (mobile) -->
+  <button class="btn btn-primary shadow fab-add" id="btnNovoFab" title="Novo Usuário">
+    <i class="bi bi-plus-lg"></i>
+  </button>
+
+  <!-- Modal Novo/Editar Usuário -->
+  <div class="modal fade" id="modalUsuario" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header modal-header-custom">
+          <h5 class="modal-title" id="modalUsuarioTitulo">Novo Usuário</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="formUsuario">
+            <div class="mb-3">
+              <label class="form-label">E-mail</label>
+              <input type="email" class="form-control" id="userEmailInput" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Senha</label>
+              <input type="password" class="form-control" id="userSenha" autocomplete="new-password">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Nível de Acesso</label>
+              <select class="form-select" id="userNivel">
+                <option value="User" selected>User</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="userAtivo" checked>
+              <label class="form-check-label" for="userAtivo">Usuário Ativo</label>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btnSalvarUsuario">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Redefinir Senha -->
+  <div class="modal fade" id="modalSenha" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header modal-header-custom"><h5 class="modal-title">Redefinir Senha</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Nova Senha</label>
+            <input type="password" class="form-control" id="novaSenhaAdmin" required minlength="6">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btnSalvarSenha">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vendors JS -->
+  <?!= include('includes/vendor-body'); ?>
+  <!-- Scripts Compartilhados (validações, helpers) -->
+  <?!= include('includes/scripts'); ?>
+
+  <script>
+    // Helpers de feedback
+    function toast(msg, icon = 'success') {
+      Swal.fire({ toast: true, position: 'top-end', timer: 1400, showConfirmButton: false, icon, title: msg });
+    }
+    function setButtonLoading(btn, isLoading) {
+      if (!btn) return;
+      if (isLoading) {
+        btn.dataset.origHtml = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+        btn.disabled = true;
+      } else {
+        if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+        btn.disabled = false;
+      }
+    }
+    function showInlineSpinner(afterEl) {
+      const sp = document.createElement('span');
+      sp.className = 'spinner-border spinner-border-sm ms-2';
+      sp.setAttribute('role', 'status');
+      if (afterEl && afterEl.parentNode) afterEl.parentNode.insertBefore(sp, afterEl.nextSibling);
+      return sp;
+    }
+    function removeInlineSpinner(spinner) {
+      if (spinner && spinner.parentNode) spinner.parentNode.removeChild(spinner);
+    }
+    const authToken = sessionStorage.getItem('authToken');
+    const userEmail = sessionStorage.getItem('userEmail');
+
+
+    // Caso não autenticado, força login (top window)
+    if (!authToken || !userEmail) {
+      Swal.fire({
+        title: 'Não Autenticado',
+        text: 'Você precisa fazer login para acessar esta página.',
+        icon: 'warning',
+        confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--primary-color')
+      }).then(() => {
+        window.open('<?= scriptUrl ?>?page=login', '_top');
+      });
+    }
+
+    // Exibe o e-mail do usuário logado na navbar
+  // Atenção: na navbar existe um elemento com id="userEmail" (span). Para evitar conflito com o campo do modal,
+  // o input do modal foi renomeado para "userEmailInput".
+  const emailSpan = document.getElementById('userEmail');
+    const emailHeader = document.getElementById('userEmailHeader');
+    if (emailSpan && userEmail) {
+      emailSpan.textContent = userEmail;
+      if (emailHeader) emailHeader.textContent = userEmail;
+    }
+
+    const modalUsuario = new bootstrap.Modal(document.getElementById('modalUsuario'));
+    const modalSenha = new bootstrap.Modal(document.getElementById('modalSenha'));
+
+    let emailParaSenha = null; // contexto do modal de senha
+
+    // Carregamento inicial: valida admin + carrega usuários em uma chamada
+    const tbody = document.querySelector('#tabelaUsuarios tbody');
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted"><div class="spinner-border spinner-border-sm me-2" role="status"></div>Carregando...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res || !res.authorized) {
+          Swal.fire({
+            title: 'Acesso Negado',
+            text: 'Você não tem permissão para acessar esta página.',
+            icon: 'error',
+            confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--primary-color')
+          }).then(() => {
+            window.open('<?= scriptUrl ?>?page=login', '_top');
+          });
+          return;
+        }
+        preencherTabela(res.users || []);
+      })
+      .withFailureHandler(function(){
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Falha ao carregar</td></tr>';
+      })
+      .adminBootstrap(authToken);
+
+    function carregarUsuarios() {
+      // Recarrega após mutações; backend invalida cache
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (!res.success) {
+            Swal.fire('Erro', res.message || 'Falha ao carregar usuários', 'error');
+            return;
+          }
+          preencherTabela(res.users || []);
+        })
+        .adminListarUsuarios(authToken);
+    }
+
+    function preencherTabela(users) {
+      const tbody = document.querySelector('#tabelaUsuarios tbody');
+      tbody.innerHTML = '';
+
+      const filtro = document.getElementById('filtro').value.trim().toLowerCase();
+      const filtrados = users.filter(u => u.email.toLowerCase().includes(filtro));
+
+      if (filtrados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted"><i class="bi bi-inbox me-2"></i>Nenhum usuário</td></tr>';
+        return;
+      }
+
+      for (const u of filtrados) {
+        const isSelf = userEmail && userEmail.toLowerCase() === String(u.email).toLowerCase();
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td data-label="Email">${u.email}</td>
+          <td class="text-center" data-label="Nível">
+            <select class="form-select form-select-sm d-inline w-auto" data-action="nivel" data-email="${u.email}" data-prev="${u.nivelAcesso || ''}" ${isSelf ? 'disabled title="Você não pode alterar seu próprio nível"' : ''}>
+              <option value="User" ${String(u.nivelAcesso).toLowerCase()==='user' ? 'selected' : ''}>User</option>
+              <option value="Admin" ${String(u.nivelAcesso).toLowerCase()==='admin' ? 'selected' : ''}>Admin</option>
+            </select>
+          </td>
+          <td class="text-center" data-label="Ativo">${u.ativo && (u.ativo === true || String(u.ativo).toLowerCase() === 'sim' || String(u.ativo).toLowerCase() === 'true') ? '<span class="badge bg-success">Sim</span>' : '<span class="badge bg-secondary">Não</span>'}</td>
+          <td data-label="Último Acesso">${u.ultimoAcesso || ''}</td>
+          <td class="text-end" data-label="Ações">
+            <button class="btn btn-sm btn-outline-primary me-1" title="Redefinir Senha" data-action="senha" data-email="${u.email}"><i class="bi bi-key"></i></button>
+            <button class="btn btn-sm btn-outline-${u.ativo && (String(u.ativo).toLowerCase() === 'sim' || String(u.ativo).toLowerCase() === 'true') ? 'warning' : 'success'} me-1" title="${isSelf ? 'Você não pode desativar sua própria conta' : (u.ativo && (String(u.ativo).toLowerCase() === 'sim' || String(u.ativo).toLowerCase() === 'true') ? 'Desativar' : 'Ativar')}" data-action="toggle" data-email="${u.email}" data-ativo="${u.ativo}" ${isSelf ? 'disabled' : ''}>${u.ativo && (String(u.ativo).toLowerCase() === 'sim' || String(u.ativo).toLowerCase() === 'true') ? '<i class="bi bi-person-dash"></i>' : '<i class="bi bi-person-check"></i>'}</button>
+            <button class="btn btn-sm btn-outline-danger" title="${isSelf ? 'Você não pode excluir sua própria conta' : 'Excluir'}" data-action="excluir" data-email="${u.email}" ${isSelf ? 'disabled' : ''}><i class="bi bi-trash"></i></button>
+          </td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    document.getElementById('filtro').addEventListener('input', () => carregarUsuarios());
+
+    function abrirModalNovo() {
+      document.getElementById('modalUsuarioTitulo').textContent = 'Novo Usuário';
+      const emailInput = document.getElementById('userEmailInput');
+      if (emailInput) emailInput.value = '';
+      document.getElementById('userSenha').value = '';
+      document.getElementById('userAtivo').checked = true;
+      document.getElementById('userNivel').value = 'User';
+      // Foca no campo de e-mail ao abrir
+      setTimeout(() => { try { emailInput && emailInput.focus(); } catch(_){} }, 50);
+      modalUsuario.show();
+    }
+    document.getElementById('btnNovo').addEventListener('click', abrirModalNovo);
+    document.getElementById('btnNovoFab').addEventListener('click', abrirModalNovo);
+
+    const btnSalvar = document.getElementById('btnSalvarUsuario');
+    btnSalvar.addEventListener('click', function() {
+      const rawEmailEl = document.getElementById('userEmailInput');
+      const email = (typeof sanitizeEmail === 'function')
+        ? sanitizeEmail(rawEmailEl ? rawEmailEl.value : '')
+        : (rawEmailEl ? String(rawEmailEl.value).trim() : '');
+      const senha = document.getElementById('userSenha').value;
+      const ativo = document.getElementById('userAtivo').checked;
+      const nivel = document.getElementById('userNivel').value;
+
+      // Validação inteligente de e-mail (usa helper compartilhado dos includes)
+      let valido = true;
+      if (typeof validarEmailInteligente === 'function') {
+        const v = validarEmailInteligente(email);
+        if (!v.valid) {
+          valido = false;
+          const htmlMsg = v.sugestao
+            ? `E-mail inválido.<br/>Você quis dizer <strong>${v.sugestao}</strong>?`
+            : (v.message || 'Informe um e-mail válido.');
+          Swal.fire({ title: 'Atenção', html: htmlMsg, icon: 'warning', showCancelButton: !!v.sugestao, confirmButtonText: v.sugestao ? 'Usar sugestão' : 'OK', cancelButtonText: 'Cancelar' })
+            .then(r => {
+              if (v.sugestao && r.isConfirmed && rawEmailEl) rawEmailEl.value = v.sugestao;
+            });
+        }
+      } else {
+        // Fallback mínimo
+        if (!email || email.indexOf('@') === -1) {
+          valido = false;
+          Swal.fire('Atenção', 'Informe um e-mail válido.', 'warning');
+        }
+      }
+      if (!valido) return;
+
+      if (!senha) {
+        Swal.fire('Atenção', 'Informe uma senha.', 'warning');
+        return;
+      }
+
+      setButtonLoading(btnSalvar, true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) {
+            modalUsuario.hide();
+            toast('Usuário criado com sucesso', 'success');
+            carregarUsuarios();
+          } else {
+            Swal.fire('Erro', res.message || 'Falha ao criar usuário', 'error');
+          }
+          setButtonLoading(btnSalvar, false);
+        })
+        .adminCriarUsuario(authToken, email, senha, ativo, nivel);
+    });
+
+    document.querySelector('#tabelaUsuarios tbody').addEventListener('click', function(e) {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      const action = btn.getAttribute('data-action');
+      const email = btn.getAttribute('data-email');
+
+      if (action === 'senha') {
+        emailParaSenha = email;
+        document.getElementById('novaSenhaAdmin').value = '';
+        modalSenha.show();
+      } else if (action === 'toggle') {
+        const ativoRaw = btn.getAttribute('data-ativo');
+        const isAtivo = String(ativoRaw).toLowerCase() === 'sim' || String(ativoRaw).toLowerCase() === 'true';
+        const novo = !isAtivo;
+        setButtonLoading(btn, true);
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (res.success) {
+              toast(novo ? 'Usuário ativado' : 'Usuário desativado', 'success');
+              carregarUsuarios();
+            } else {
+              setButtonLoading(btn, false);
+              Swal.fire('Erro', res.message || 'Falha ao atualizar status', 'error');
+            }
+          })
+          .withFailureHandler(function(){ setButtonLoading(btn, false); Swal.fire('Erro', 'Falha na comunicação com o servidor', 'error'); })
+          .adminSetAtivo(authToken, email, novo);
+      } else if (action === 'excluir') {
+        Swal.fire({
+          title: 'Excluir Usuário?',
+          text: 'Esta ação não poderá ser desfeita.',
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Sim, excluir',
+          cancelButtonText: 'Cancelar',
+          confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--danger-color')
+        }).then((r) => {
+          if (r.isConfirmed) {
+            setButtonLoading(btn, true);
+            google.script.run
+              .withSuccessHandler(function(res) {
+                if (res.success) {
+                  toast('Usuário excluído', 'success');
+                  carregarUsuarios();
+                } else {
+                  setButtonLoading(btn, false);
+                  Swal.fire('Erro', res.message || 'Falha ao excluir usuário', 'error');
+                }
+              })
+              .withFailureHandler(function(){ setButtonLoading(btn, false); Swal.fire('Erro', 'Falha na comunicação com o servidor', 'error'); })
+              .adminExcluirUsuario(authToken, email);
+          }
+        });
+      }
+    });
+
+    // Listener para alteração do nível de acesso
+    document.querySelector('#tabelaUsuarios tbody').addEventListener('change', function(e) {
+      const sel = e.target.closest('select[data-action="nivel"]');
+      if (!sel) return;
+      const email = sel.getAttribute('data-email');
+      const oldVal = sel.getAttribute('data-prev') || '';
+      const newVal = sel.value;
+      if (!newVal || newVal === oldVal) return;
+      
+      const spinner = showInlineSpinner(sel);
+      sel.disabled = true;
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) {
+            sel.setAttribute('data-prev', newVal);
+            toast('Nível atualizado', 'success');
+            carregarUsuarios();
+          } else {
+            // Reverte visualmente
+            sel.value = oldVal;
+            Swal.fire('Ação não permitida', res.message || 'Falha ao atualizar nível', 'warning');
+          }
+          sel.disabled = false;
+          removeInlineSpinner(spinner);
+        })
+        .withFailureHandler(function(){ sel.disabled = false; removeInlineSpinner(spinner); Swal.fire('Erro','Falha na comunicação com o servidor','error'); })
+        .adminSetNivelAcesso(authToken, email, newVal);
+    });
+
+    document.getElementById('btnSalvarSenha').addEventListener('click', function() {
+      const novaSenha = document.getElementById('novaSenhaAdmin').value;
+      if (!novaSenha || novaSenha.length < 6) {
+        Swal.fire('Atenção', 'A senha deve ter no mínimo 6 caracteres.', 'warning');
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) {
+            modalSenha.hide();
+            Swal.fire('Sucesso', 'Senha atualizada.', 'success');
+          } else {
+            Swal.fire('Erro', res.message || 'Falha ao atualizar senha', 'error');
+          }
+        })
+        .adminAlterarSenha(authToken, emailParaSenha, novaSenha);
+    });
+
+    // Logout
+    const btnLogout = document.getElementById('btnLogout');
+    if (btnLogout) {
+      btnLogout.addEventListener('click', function() {
+        google.script.run
+          .withSuccessHandler(function() {
+            try { sessionStorage.clear(); } catch (e) {}
+            window.open('<?= scriptUrl ?>?page=login', '_top');
+          })
+          .withFailureHandler(function() {
+            try { sessionStorage.clear(); } catch (e) {}
+            window.open('<?= scriptUrl ?>?page=login', '_top');
+          })
+          .invalidarSessao(authToken);
+      });
+    }
+
+    // Trocar senha (próprio usuário)
+    const btnTrocarSenhaSelf = document.getElementById('btnTrocarSenha');
+    if (btnTrocarSenhaSelf) {
+      btnTrocarSenhaSelf.addEventListener('click', function() {
+        emailParaSenha = userEmail; // reutiliza o modal existente
+        document.getElementById('novaSenhaAdmin').value = '';
+        document.querySelector('#modalSenha .modal-title').textContent = 'Trocar Senha';
+        modalSenha.show();
+      });
+    }
+  </script>
+</body>
+</html>

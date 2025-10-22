@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - <?= NOME_SISTEMA ?></title>
+    
+    <!-- Vendors CSS -->
+    <?!= include('includes/vendor-head'); ?>
+    
+    <!-- CSS Compartilhado do Sistema -->
+    <?!= include('includes/styles'); ?>
+    <!-- Branding Compartilhado (logo) -->
+    
+</head>
+<body class="auth-page">
+    <script>
+        // Pré-aquece o runtime para reduzir latência no primeiro call
+        try { google.script.run.ping(); } catch (e) { /* ignore */ }
+    </script>
+    <div class="auth-container">
+        <div class="auth-header">
+            <!-- =============================================
+                 PERSONALIZE AQUI: Substitua logo e textos
+                 ============================================= -->
+            <div class="logo-container">
+             <img src="<?= LOGO_URL ?>" 
+                 alt="<?= LOGO_ALT ?>">
+            </div>
+            <h4><?= NOME_SISTEMA ?></h4>
+            <small>Subtítulo ou descrição breve</small>
+        </div>
+        <div class="auth-body">
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label for="loginEmail" class="form-label">
+                        <i class="bi bi-envelope-fill me-2"></i>E-mail
+                    </label>
+                    <input type="email" class="form-control" id="loginEmail" 
+                           required autocomplete="username" placeholder="seu@email.com">
+                </div>
+                <div class="mb-3">
+                    <label for="loginSenha" class="form-label">
+                        <i class="bi bi-lock-fill me-2"></i>Senha
+                    </label>
+                    <input type="password" class="form-control" id="loginSenha" 
+                           required autocomplete="current-password">
+                </div>
+                <div class="mb-3 text-end">
+                    <a href="#" id="forgotPasswordLink" class="forgot-password">
+                        Esqueci minha senha
+                    </a>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-box-arrow-in-right me-2"></i>Entrar
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Recuperação de Senha -->
+    <div class="modal fade" id="recuperarSenhaModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header modal-header-custom">
+                    <h5 class="modal-title">
+                        <i class="bi bi-key-fill me-2"></i>Recuperar Senha
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="recuperarSenhaForm">
+                        <div class="mb-3">
+                            <label for="recuperarEmail" class="form-label">
+                                Informe seu e-mail cadastrado
+                            </label>
+                            <input type="email" class="form-control" id="recuperarEmail" 
+                                   required autocomplete="username" placeholder="seu@email.com">
+                        </div>
+                        <div class="mb-3">
+                            <small class="text-muted">
+                                Você receberá instruções para redefinir sua senha no e-mail informado.
+                            </small>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-send me-2"></i>Enviar instruções
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vendors JS -->
+    <?!= include('includes/vendor-body'); ?>
+    <!-- Scripts Compartilhados (validações, helpers) -->
+    <?!= include('includes/scripts'); ?>
+    
+    <script>
+        // ============================================
+        //  Modal de recuperação de senha
+        // ============================================
+        const recuperarSenhaModal = new bootstrap.Modal(document.getElementById('recuperarSenhaModal'));
+        
+        document.getElementById('forgotPasswordLink').addEventListener('click', function(e) {
+            e.preventDefault();
+            recuperarSenhaModal.show();
+        });
+        
+        // ============================================
+        //  Submit do formulário de login
+        // ============================================
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const email = (typeof sanitizeEmail === 'function')
+                ? sanitizeEmail(document.getElementById('loginEmail').value)
+                : document.getElementById('loginEmail').value.trim();
+            const senha = document.getElementById('loginSenha').value;
+            
+            if (!email || !senha) {
+                Swal.fire({
+                    title: 'Erro',
+                    text: 'Preencha todos os campos.',
+                    icon: 'error',
+                    confirmButtonColor: getComputedStyle(document.documentElement)
+                        .getPropertyValue('--primary-color')
+                });
+                return;
+            }
+            
+            Swal.fire({
+                title: 'Autenticando...',
+                text: 'Por favor, aguarde.',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            // Fallbacks de UX caso demore
+            let warned10s = false;
+            let offeredRetry20s = false;
+            const t0 = Date.now();
+            const timer = setInterval(() => {
+                const elapsed = (Date.now() - t0) / 1000;
+                if (!warned10s && elapsed > 10) {
+                    warned10s = true;
+                    Swal.update({ text: 'Ainda processando... isso pode levar alguns segundos na primeira vez.' });
+                }
+                if (!offeredRetry20s && elapsed > 20) {
+                    offeredRetry20s = true;
+                    Swal.update({
+                        showCancelButton: true,
+                        cancelButtonText: 'Cancelar',
+                        confirmButtonText: 'Tentar novamente',
+                        preConfirm: () => { location.reload(); }
+                    });
+                }
+            }, 1000);
+            
+            // ============================================
+            //  Chama backend (google.script.run)
+            // ============================================
+            google.script.run
+                .withSuccessHandler(function(response) {
+                    try { clearInterval(timer); } catch (_) {}
+                    if (response.success) {
+                        sessionStorage.setItem('authToken', response.token);
+                        sessionStorage.setItem('userEmail', email);
+                        
+                        // Redireciona imediatamente para o dashboard
+                        const dashboardUrl = response.dashboardUrl || 
+                            window.location.href.split('?')[0] + '?page=dashboard';
+                        
+                        // Salva flag de sucesso para mostrar mensagem no dashboard
+                        sessionStorage.setItem('loginSuccess', 'true');
+                        
+                        // Redireciona no topo para atualizar a barra de endereço do navegador
+                        window.open(dashboardUrl, '_top');
+                    } else {
+                        Swal.fire({
+                            title: 'Erro',
+                            text: response.message || 'Credenciais inválidas.',
+                            icon: 'error',
+                            confirmButtonColor: getComputedStyle(document.documentElement)
+                                .getPropertyValue('--primary-color')
+                        });
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    try { clearInterval(timer); } catch (_) {}
+                    Swal.fire({
+                        title: 'Erro',
+                        text: 'Erro ao autenticar: ' + error.message,
+                        icon: 'error',
+                        confirmButtonColor: getComputedStyle(document.documentElement)
+                            .getPropertyValue('--primary-color')
+                    });
+                })
+                .validarLogin(email, senha);
+        });
+        
+        // ============================================
+        //  Submit do formulário de recuperação
+        // ============================================
+        document.getElementById('recuperarSenhaForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+                        const email = (typeof sanitizeEmail === 'function')
+                ? sanitizeEmail(document.getElementById('recuperarEmail').value)
+                : document.getElementById('recuperarEmail').value.trim();
+
+                        // Sanitiza visualmente os campos após submit para consistência
+                        try {
+                            if (typeof sanitizeEmail === 'function') {
+                                document.getElementById('loginEmail').value = sanitizeEmail(document.getElementById('loginEmail').value);
+                                document.getElementById('recuperarEmail').value = sanitizeEmail(document.getElementById('recuperarEmail').value);
+                            }
+                        } catch (_) {}
+            
+            if (!email) {
+                Swal.fire({
+                    title: 'Erro',
+                    text: 'Informe seu e-mail.',
+                    icon: 'error',
+                    confirmButtonColor: getComputedStyle(document.documentElement)
+                        .getPropertyValue('--primary-color')
+                });
+                return;
+            }
+            
+            // Validação inteligente
+            const resultado = validarEmail(email);
+            if (!resultado.valid) {
+                if (resultado.sugestao) {
+                    Swal.fire({
+                        title: 'E-mail com possível erro',
+                        html: resultado.message,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Sim, corrigir',
+                        cancelButtonText: 'Cancelar',
+                        confirmButtonColor: getComputedStyle(document.documentElement)
+                            .getPropertyValue('--primary-color')
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            document.getElementById('recuperarEmail').value = resultado.sugestao;
+                            document.getElementById('recuperarSenhaForm')
+                                .dispatchEvent(new Event('submit'));
+                        }
+                    });
+                    return;
+                } else {
+                    Swal.fire({
+                        title: 'Erro',
+                        text: resultado.message,
+                        icon: 'error',
+                        confirmButtonColor: getComputedStyle(document.documentElement)
+                            .getPropertyValue('--primary-color')
+                    });
+                    return;
+                }
+            }
+            
+            recuperarSenhaModal.hide();
+            
+            Swal.fire({
+                title: 'Enviando...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+            
+            google.script.run
+                .withSuccessHandler(function(response) {
+                    Swal.fire({
+                        title: response.success ? 'E-mail Enviado!' : 'Atenção',
+                        text: response.message || 'Verifique sua caixa de entrada.',
+                        icon: response.success ? 'success' : 'warning',
+                        confirmButtonColor: getComputedStyle(document.documentElement)
+                            .getPropertyValue('--primary-color')
+                    });
+                    document.getElementById('recuperarEmail').value = '';
+                })
+                .withFailureHandler(function(error) {
+                    Swal.fire({
+                        title: 'Erro',
+                        text: 'Erro ao solicitar recuperação: ' + error.message,
+                        icon: 'error',
+                        confirmButtonColor: getComputedStyle(document.documentElement)
+                            .getPropertyValue('--primary-color')
+                    });
+                })
+                .recuperarSenha(email);
+        });
+    </script>
+</body>
+</html>
